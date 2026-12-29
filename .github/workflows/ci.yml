@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: install dependencies
+        run: pip install -r server/requirements.txt
+
+      - name: compile everything
+        run: python -m compileall -q server/app agent scripts
+
+      - name: tests
+        run: cd server && python -m pytest tests -q
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: console JavaScript parses
+        run: |
+          perl -0777 -e 'my $h=<>; while($h=~/<script\b[^>]*>(.*?)<\/script>/gs){ print $1 }' \
+            ui/index.html > /tmp/ui.js
+          node --check /tmp/ui.js
+
+      - name: shell scripts parse
+        run: |
+          for f in scripts/*.sh deploy/*.sh publish.sh; do
+            bash -n "$f" || exit 1
+          done
+
+      - name: no secrets or runtime data committed
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env|.*\.db|.*\.pem|.*\.key|\.dev-secret)$'; then
+            echo "::error::a secret or database file is tracked"; exit 1
+          fi

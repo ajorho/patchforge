@@ -1,0 +1,73 @@
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: patchforge
+      POSTGRES_USER: patchforge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U patchforge -d patchforge"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      PF_ENV: production
+      PF_DATABASE_URL: postgresql+psycopg://patchforge:${POSTGRES_PASSWORD}@database:5432/patchforge
+      PF_SECRET_KEY: ${PF_SECRET_KEY:?set PF_SECRET_KEY (openssl rand -hex 48)}
+      PF_BOOTSTRAP_ADMIN: ${PF_BOOTSTRAP_ADMIN:-admin@patchforge.lab}
+      PF_BOOTSTRAP_PASSWORD: ${PF_BOOTSTRAP_PASSWORD:?set a strong bootstrap password}
+      PF_REPO_ROOT: /srv/repo
+      PF_REPO_PUBLIC_BASE: ${PF_PUBLIC_URL:?set PF_PUBLIC_URL}/repo
+      PF_CORS_ORIGINS: ${PF_PUBLIC_URL}
+      PF_TWO_PERSON_RULE: "true"
+      PF_KEEP_LAST_N: "8"
+      PF_KEEP_DAYS: "60"
+      PF_GPG_HOME: /run/secrets/gnupg
+    volumes:
+      - repo:/srv/repo
+      - gpg:/run/secrets/gnupg:ro
+    expose: ["8000"]
+    networks: [internal]
+
+  edge:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "${PF_HTTP_PORT:-8080}:80"
+    volumes:
+      - ./deploy/nginx/edge.conf:/etc/nginx/conf.d/default.conf:ro
+      - repo:/srv/repo:ro
+    networks: [internal]
+
+  # Optional: on-demand cache for long-tail upstream repositories that are not
+  # fully mirrored. Hosts point at it via the proxy-cache bootstrap snippet.
+  cache:
+    image: sameersbn/apt-cacher-ng:latest
+    restart: unless-stopped
+    volumes:
+      - aptcache:/var/cache/apt-cacher-ng
+    networks: [internal]
+
+volumes:
+  pgdata:
+  repo:
+  gpg:
+  aptcache:
+
+networks:
+  internal:
+    driver: bridge

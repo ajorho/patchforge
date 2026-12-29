@@ -1,0 +1,24 @@
+# secrets and local state
+.env
+*.env.local
+server/.dev-secret
+*.pem
+*.key
+
+# runtime data (never publish a database or a repository cache)
+data/
+*.db
+*.db-wal
+*.db-shm
+patchforge-test.db*
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# editor / os
+.DS_Store
+.idea/
+.vscode/

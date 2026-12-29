@@ -49,6 +49,22 @@ fi
 if ! gh auth status >/dev/null 2>&1; then
   gh auth login --hostname github.com --git-protocol https --web < /dev/null
 fi
+
+# Pushing anything under .github/workflows/ needs the `workflow` scope, which the
+# default gh login does not request. Without this check the push is rejected
+# server-side *after* everything else succeeded, which reads like a permissions bug.
+if [ -f .github/workflows/ci.yml ]; then
+  if ! gh auth status 2>&1 | grep -q "workflow"; then
+    cat <<'MSG'
+!! the GitHub token lacks the "workflow" scope.
+   GitHub refuses to let a token create or update .github/workflows/* without it.
+
+   Fix, then re-run this script:
+     gh auth refresh -h github.com -s workflow
+MSG
+    exit 1
+  fi
+fi
 gh auth setup-git          # a plain `git push` fails later without this
 
 ID=$(gh api user --jq .id)

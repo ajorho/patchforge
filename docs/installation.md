@@ -17,7 +17,7 @@ Both run the same application; only the packaging differs.
 |---|---|---|---|
 | `database` | `postgres:17-alpine` | internal | state, audit trail |
 | `api` | built from `server/Dockerfile` | 8000 internal | FastAPI + scheduler + console |
-| `edge` | `nginx:1.27-alpine` | `${PF_HTTP_PORT}` (default 8080) | TLS termination point, serves `/repo/` directly |
+| `edge` | `nginx:1.27-alpine` | `${PF_HTTP_PORT}` (default 8080) | TLS termination point; proxies `/repo/` to the API so both mirror and cache modes work |
 | `cache` (optional) | `sameersbn/apt-cacher-ng` | internal | legacy on-demand cache; not needed when using a PatchForge repository |
 
 The API image bundles `aptly`, `createrepo-c`, `dnf`, `rsync` and `gnupg` so one node can run

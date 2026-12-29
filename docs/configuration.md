@@ -168,3 +168,17 @@ bash scripts/restart.sh
 
 Config is read at start: nothing picks up an environment change without a restart, and that is
 intentional — a half-applied configuration is worse than a stale one.
+
+## Upstream TLS (vendor repositories)
+
+A `proxy-cache` repository that points at an https upstream is fetched by the API, so the
+container must trust that certificate. On the lab network the firewall intercepts TLS and the
+vendor chain is unknown:
+
+| `PF_UPSTREAM_CA_BUNDLE` | *(empty)* | PEM bundle holding the CA of a TLS-inspecting firewall. Needed when caching an **https** vendor repository (download.docker.com, packages.wazuh.com) on a network that intercepts TLS |
+| `PF_UPSTREAM_INSECURE` | `false` | Disable upstream certificate verification. Last resort: content integrity still comes from apt's GPG check on the host, but never use it on a network you do not control |
+
+Check the failure in the API log: `upstream fetch failed: [SSL: CERTIFICATE_VERIFY_FAILED]`.
+Prefer the bundle — export the interception CA from Sophos, mount it into the container, and set
+`PF_UPSTREAM_CA_BUNDLE` to that path. `PF_UPSTREAM_INSECURE=true` unblocks a demo but hides a real
+man-in-the-middle, which is exactly what PKI exists to catch.

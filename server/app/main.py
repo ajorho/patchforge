@@ -35,7 +35,17 @@ def bootstrap_admin() -> None:
         if db.execute(select(User)).scalars().first() is not None:
             return
 
-        errs = password_policy_errors(settings.bootstrap_admin_password)
+        # A masked command substitution pasted from a chat or a wiki lands here as
+        # literal text ('*** openssl rand -hex 24'), which fails the policy with a
+        # message that does not explain itself. Name the real cause instead.
+        raw = settings.bootstrap_admin_password
+        if any(mark in raw for mark in ("***", "$(", "-hex", "-base64", "openssl rand")):
+            raise RuntimeError(
+                "PF_BOOTSTRAP_PASSWORD looks like an unexpanded shell command "
+                f"({raw[:40]!r}) — it contains shell syntax, not a password. "
+                "Regenerate .env with scripts/gen-env.sh and run docker compose up -d again."
+            )
+        errs = password_policy_errors(raw)
         if errs:
             raise RuntimeError(f"PF_BOOTSTRAP_PASSWORD rejected: {'; '.join(errs)}")
 
@@ -108,6 +118,24 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail="agent not bundled")
         return FileResponse(str(path), media_type="text/x-python",
                             filename="patchforge-agent.py")
+
+    # Operator scripts, so a host can install them with curl instead of scp. Names are
+    # whitelisted: this must never become a file browser over the tree.
+    tools = {
+        "point-host-at-repo": "point-host-at-repo.sh",
+        "check-host-repo": "check-host-repo.sh",
+        "rollout-host": "rollout-host.sh",
+    }
+
+    @app.get("/tools/{name}", include_in_schema=False)
+    def operator_tool(name: str):
+        filename = tools.get(name)
+        if not filename:
+            raise HTTPException(status_code=404, detail=f"unknown tool '{name}'")
+        path = root / "scripts" / filename
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail=f"tool not bundled: {name}")
+        return FileResponse(str(path), media_type="text/x-shellscript", filename=name)
 
     @app.middleware("http")
     async def _audit_context(request: Request, call_next):

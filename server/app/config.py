@@ -60,6 +60,14 @@ class Settings:
     cache_package_ttl_s: int = _int("PF_CACHE_PACKAGE_TTL", 30 * 24 * 3600)
     cache_inactive_days: int = _int("PF_CACHE_INACTIVE_DAYS", 30)
 
+    # --- upstream TLS (proxy-cache fetching an https repository) -----------
+    # Vendor repositories (download.docker.com, packages.wazuh.com) are https and
+    # this network intercepts TLS at the firewall, so their chain is unknown to the
+    # container. Prefer pinning the interception CA; PF_UPSTREAM_INSECURE is the
+    # blunt fallback and logs a warning at startup.
+    upstream_ca_bundle: str = os.environ.get("PF_UPSTREAM_CA_BUNDLE", "")
+    upstream_insecure: bool = _bool("PF_UPSTREAM_INSECURE", False)
+
     # --- policy ------------------------------------------------------------
     two_person_rule: bool = _bool("PF_TWO_PERSON_RULE", True)
     cors_origins: tuple[str, ...] = tuple(

@@ -156,12 +156,28 @@ def evict_to_fit(root: Path, max_bytes: int | None = None) -> dict:
     return {"removed": removed, "freed": freed, "bytes": total}
 
 
+def _tls_verify() -> bool | str:
+    """httpx `verify` value for upstream fetches.
+
+    True  — normal public PKI (works for archive.ubuntu.com over https)
+    path  — a PEM bundle with the firewall's interception CA (preferred)
+    False — no verification; apt still checks Ubuntu's/vendor GPG signatures on
+            the client, so integrity survives, but do not use this on a network
+            you do not control
+    """
+    if settings.upstream_insecure:
+        return False
+    if settings.upstream_ca_bundle:
+        return settings.upstream_ca_bundle
+    return True
+
+
 async def _fetch_to_cache(repo: Repository, rel: str, target: Path) -> Path:
     url = repo.upstream_url.rstrip("/") + "/" + rel
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".part")
     try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=120.0) as client:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=120.0, verify=_tls_verify()) as client:
             async with client.stream("GET", url) as resp:
                 if resp.status_code != 200:
                     raise HTTPException(
@@ -182,7 +198,10 @@ async def _fetch_to_cache(repo: Repository, rel: str, target: Path) -> Path:
     return target
 
 
-@router.get("/{slug}/{path:path}", include_in_schema=False)
+# HEAD is here on purpose: apt sends it for a few probes, and some proxies and
+# monitoring tools only HEAD. A GET-only route answers 405/404 to those, which reads
+# as "repository broken" even though every real download works.
+@router.api_route("/{slug}/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
 async def serve_repo_file(
     slug: str, path: str, db: Session = Depends(get_db)
 ) -> FileResponse:

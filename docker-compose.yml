@@ -39,6 +39,9 @@ services:
       PF_KEEP_LAST_N: "8"
       PF_KEEP_DAYS: "60"
       PF_GPG_HOME: /run/secrets/gnupg
+      # upstream TLS for https vendor repositories (docker, wazuh, ...)
+      PF_UPSTREAM_CA_BUNDLE: ${PF_UPSTREAM_CA_BUNDLE:-}
+      PF_UPSTREAM_INSECURE: ${PF_UPSTREAM_INSECURE:-false}
     volumes:
       - repo:/srv/repo
       - gpg:/run/secrets/gnupg:ro

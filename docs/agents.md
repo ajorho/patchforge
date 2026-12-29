@@ -50,6 +50,13 @@ supervisor.
 
 ---
 
+## Access model
+
+Managed hosts are reached as a **normal user with sudo**, not as root. Nothing in the
+product or these scripts needs root SSH: the installer is run with `sudo bash`, the agent
+runs as a systemd service, and the operator scripts are invoked as
+`sudo /usr/local/sbin/<script>`.
+
 ## Everyday commands
 
 Run these **on the managed host**.

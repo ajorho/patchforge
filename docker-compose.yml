@@ -16,6 +16,9 @@ services:
     networks: [internal]
 
   api:
+    # Use the published image by default; `docker compose build` still works for a
+    # local build. Set PF_IMAGE to pin a tag, e.g. ghcr.io/you/patchforge:v0.1.0
+    image: ${PF_IMAGE:-ghcr.io/ajorho/patchforge:latest}
     build:
       context: .
       dockerfile: server/Dockerfile

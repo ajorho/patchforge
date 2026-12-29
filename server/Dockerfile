@@ -18,6 +18,9 @@ COPY server/ /app/server/
 COPY agent/ /app/agent/
 COPY deploy/ /app/deploy/
 COPY ui/ /app/ui/
+# operator scripts are HTTP clients; bundling them lets an operator run them inside
+# the container with no python on the host
+COPY scripts/ /app/scripts/
 
 RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin pf \
     && mkdir -p /srv/repo \

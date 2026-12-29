@@ -126,8 +126,16 @@ def create_app() -> FastAPI:
 
     @app.on_event("startup")
     def _startup() -> None:
-        init_db()
-        bootstrap_admin()
+        try:
+            init_db()
+            bootstrap_admin()
+        except Exception as exc:  # noqa: BLE001 - re-raised, but legibly first
+            # A config error otherwise appears as a wall of lifespan/contextlib
+            # frames with the real message buried in the middle. Say it once, plainly.
+            log.error("FATAL startup: %s", exc)
+            log.error("the API cannot start; fix the configuration and restart "
+                      "(docker compose logs api, then docker compose up -d)")
+            raise
         try:
             scheduler.start()
         except Exception:  # noqa: BLE001 - never block startup on the scheduler

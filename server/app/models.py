@@ -209,6 +209,11 @@ class HostPackage(Base):
     installed_version: Mapped[str] = mapped_column(String(255), default="")
     available_version: Mapped[str | None] = mapped_column(String(255))
     repo_id: Mapped[str | None] = mapped_column(String(36))
+    # The package's own repository label as apt reports it, e.g.
+    # "Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64]".
+    # It used to be written into repo_id (36 chars), which Postgres rejects and
+    # SQLite silently accepts — so it only ever broke in production.
+    repo_origin: Mapped[str] = mapped_column(String(160), default="")
     is_security: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     first_seen: Mapped[dt.datetime] = mapped_column(UTCDateTime, default=utcnow)
     last_seen: Mapped[dt.datetime] = mapped_column(UTCDateTime, default=utcnow)

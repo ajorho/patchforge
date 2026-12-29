@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .. import audit
@@ -65,7 +66,10 @@ class PackageIn(BaseModel):
 
 
 class HostInfoIn(BaseModel):
-    hostname: str = Field(min_length=1, max_length=255)
+    # Bounded, not clipped, at the edge: a malformed hostname must not make every
+    # report fail validation forever, but it must not be unbounded either. The handler
+    # trims to the column width (255) before writing.
+    hostname: str = Field(min_length=1, max_length=512)
     fqdn: str = ""
     os_family: str = Field(default="unknown", pattern="^(deb|rpm|apk|unknown)$")
     os_version: str = ""
@@ -688,19 +692,30 @@ def agent_enroll(payload: EnrollIn, request: Request, db: Session = Depends(get_
     return {"host_id": host.id, "api_key": raw_key}
 
 
+def _clip(value: str | None, limit: int) -> str:
+    """Trim to the column width.
+
+    Agents report whatever the host says — hostnames from DHCP, kernel strings,
+    apt origin labels. Every one of those columns is bounded, and Postgres raises
+    where SQLite does not, so clipping here is what keeps an odd hostname from
+    turning every report into a 500.
+    """
+    return (value or "")[:limit]
+
+
 @router.post("/agent/report")
 def agent_report(
     payload: ReportIn,
     host: Host = Depends(get_current_host),
     db: Session = Depends(get_db),
 ) -> dict:
-    host.hostname = payload.host.hostname or host.hostname
-    host.fqdn = payload.host.fqdn
-    host.os_family = payload.host.os_family
-    host.os_version = payload.host.os_version
-    host.kernel = payload.host.kernel
-    host.arch = payload.host.arch
-    host.agent_version = payload.host.agent_version
+    host.hostname = _clip(payload.host.hostname, 255) or host.hostname
+    host.fqdn = _clip(payload.host.fqdn, 255)
+    host.os_family = _clip(payload.host.os_family, 32) or "unknown"
+    host.os_version = _clip(payload.host.os_version, 64)
+    host.kernel = _clip(payload.host.kernel, 128)
+    host.arch = _clip(payload.host.arch, 32)
+    host.agent_version = _clip(payload.host.agent_version, 32)
     host.reboot_required = payload.host.reboot_required
     host.last_seen_at = utcnow()
 
@@ -757,11 +772,21 @@ def agent_report(
                 package_id=pkg.id,
                 installed_version=p.installed,
                 available_version=available,
-                repo_id=p.repo or None,
+                repo_id=None,                      # reserved for a real repository FK
+                repo_origin=_clip(p.repo, 160),
                 is_security=bool(p.is_security and available),
                 first_seen=now,
                 last_seen=now,
             )
         )
-    db.commit()
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:              # pragma: no cover - schema guard
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"report rejected by the database: {type(exc).__name__}. "
+            "That is a schema limit or constraint, not a credential problem — "
+            "the server log has the column and value.",
+        ) from exc
     return {"ok": True, "packages": len(payload.packages), "server_time": now.isoformat()}

@@ -84,8 +84,11 @@ fi
 
 echo "==> installing agent binary"
 install -d -m 0755 /usr/local/lib/patchforge /var/lib/patchforge
-fetch "${PF_SERVER}/agent/patchforge-agent.py" /usr/local/lib/patchforge/agent.py || {
-  echo "!! could not download the agent from ${PF_SERVER}" >&2
+# PF_AGENT_URL takes a full URL; PF_AGENT_BASE takes a directory (e.g. GitHub raw). Without
+# either, the agent comes from the PatchForge server itself.
+PF_AGENT_URL="${PF_AGENT_URL:-${PF_AGENT_BASE:-${PF_SERVER}/agent}/patchforge-agent.py}"
+fetch "$PF_AGENT_URL" /usr/local/lib/patchforge/agent.py || {
+  echo "!! could not download the agent from ${PF_AGENT_URL}" >&2
   exit 1
 }
 [ -s /usr/local/lib/patchforge/agent.py ] || {

@@ -182,3 +182,16 @@ Check the failure in the API log: `upstream fetch failed: [SSL: CERTIFICATE_VERI
 Prefer the bundle — export the interception CA from Sophos, mount it into the container, and set
 `PF_UPSTREAM_CA_BUNDLE` to that path. `PF_UPSTREAM_INSECURE=true` unblocks a demo but hides a real
 man-in-the-middle, which is exactly what PKI exists to catch.
+
+## Delivery channels (tools and agent)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PF_PUBLIC_URL` | *(from `/etc/patchforge/tools.env`)* | base URL of the server; the host scripts refuse to guess it |
+| `PF_TOOLS_BASE` | `<PF_PUBLIC_URL>/tools` | directory serving `point-host-at-repo`, `check-host-repo`, `rollout-host` — point it at GitHub raw to deliver from the repository |
+| `PF_AGENT_URL` | *(derived)* | full URL of `patchforge-agent.py`; wins over the two below |
+| `PF_AGENT_BASE` | `<PF_SERVER>/agent` | directory holding the agent, e.g. GitHub raw |
+
+`rollout-host` writes `/etc/patchforge/tools.env` (0644) with `PF_PUBLIC_URL` and
+`PF_TOOLS_BASE` on first install, so later invocations need no environment. Delete that file
+to force explicit configuration again.

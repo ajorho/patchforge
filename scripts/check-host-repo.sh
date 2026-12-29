@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 # Prove that this host really fetches packages from a PatchForge repository.
 #
-#   bash check-host-repo.sh                                   # uses https://patchforge.ajorho.ca
-#   PF_PUBLIC_URL=https://patch.example.com bash check-host-repo.sh
+#   sudo check-host-repo                                      # uses /etc/patchforge/tools.env
+#   sudo PF_PUBLIC_URL=https://patch.example.com check-host-repo
 #   bash check-host-repo.sh bash                              # different package for the payload proof
 #
 # Runs on a MANAGED host as root. Exits 1 if any check fails, so it can be used in a
 # cron job or an Ansible task.
 set -uo pipefail
 
-PUBLIC="${PF_PUBLIC_URL:-https://patchforge.ajorho.ca}"
+# Precedence: environment, then the file rollout-host wrote on first install, then an
+# error. A public repository cannot carry one lab's hostname, so there is no default.
+if [ -z "${PF_PUBLIC_URL:-}" ] && [ -r /etc/patchforge/tools.env ]; then
+  . /etc/patchforge/tools.env
+fi
+PUBLIC="${PF_PUBLIC_URL:-}"
 codename=""
 if [ -r /etc/os-release ]; then
   codename=$( . /etc/os-release 2>/dev/null; printf '%s' "${VERSION_CODENAME:-}" )

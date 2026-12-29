@@ -596,7 +596,7 @@ const DEMO = {
   hosts:[
     {name:"ct-hermes01",   os:"Ubuntu 24.04", group:"Production", updates:14, security:4, seen:"2 min",  state:"ok"},
     {name:"ct-nextcloud01",os:"Ubuntu 24.04", group:"Production", updates:31, security:9, seen:"6 min",  state:"ok"},
-    {name:"ph-ubuntu03",   os:"Ubuntu 24.04", group:"Media",      updates:22, security:6, seen:"11 min", state:"ok"},
+    {name:"lab-app01",    os:"Ubuntu 24.04", group:"Media",      updates:22, security:6, seen:"11 min", state:"ok"},
     {name:"vm-wazuh01",    os:"Ubuntu 22.04", group:"SOC",        updates:8,  security:2, seen:"1 min",  state:"ok"},
     {name:"vm-shuffle01",  os:"Ubuntu 22.04", group:"SOC",        updates:0,  security:0, seen:"3 min",  state:"ok"},
     {name:"ph-rocky01",    os:"Rocky 9.4",    group:"Lab",        updates:12, security:3, seen:"5 min",  state:"ok"},
@@ -648,7 +648,7 @@ const DEMO = {
     {id:"j-4410bc", host:"vm-wazuh01", state:"succeeded", at:"today 02:41", pkgs:6},
     {id:"j-3ff812", host:"ct-hermes01", state:"succeeded", at:"today 02:38", pkgs:11},
     {id:"j-2de770", host:"ct-alpine01", state:"failed",    at:"yesterday 02:12", pkgs:3},
-    {id:"j-19bcc4", host:"ph-ubuntu03",  state:"succeeded", at:"yesterday 01:58", pkgs:19}
+    {id:"j-19bcc4", host:"lab-app01",  state:"succeeded", at:"yesterday 01:58", pkgs:19}
   ],
   audit:[
     {ts:"12:41:07", actor:"aziz",      action:"patch.job.created",      obj:"patch_job:j-8f21a4", hash:"9f3c41d0", prev:"8a71c9e2"},

@@ -204,3 +204,26 @@ docker compose down -v        # deletes the database, the repository cache and G
 ```
 
 `down -v` is irreversible and destroys the audit trail. Export what you need first.
+
+## Installing the tooling from GitHub
+
+The repository can serve both the host tooling and the agent, so no file has to be copied
+between machines. Raw URLs are unauthenticated, so the repository must be **public** for this
+to work.
+
+Host tooling (cutover + verification):
+
+    curl -fsSL https://raw.githubusercontent.com/ajorho/patchforge/main/scripts/rollout-host.sh \
+      | sudo PF_PUBLIC_URL=https://patchforge.your-domain PF_TOOLS_BASE=https://raw.githubusercontent.com/ajorho/patchforge/main/scripts bash
+
+Agent (replacing or first install, same one-liner the server hosts):
+
+    curl -fsSL https://raw.githubusercontent.com/ajorho/patchforge/main/deploy/install.sh \
+      | sudo PF_SERVER=https://patchforge.your-domain PF_TOKEN=the-token-from-the-console \
+             PF_AGENT_BASE=https://raw.githubusercontent.com/ajorho/patchforge/main/agent bash
+
+`rollout-host` records `PF_PUBLIC_URL` and `PF_TOOLS_BASE` into `/etc/patchforge/tools.env`,
+so every later `sudo point-host-at-repo` / `sudo check-host-repo` needs no environment at all.
+
+Precedence for the agent download: `PF_AGENT_URL` (full URL) → `PF_AGENT_BASE` (directory) →
+`<PF_SERVER>/agent`. The server path stays the default because it works with no internet.

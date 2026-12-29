@@ -10,7 +10,8 @@
 # normal user with sudo, so it is installed as /usr/local/sbin/point-host-at-repo.
 #
 # Environment (optional):
-#   PF_PUBLIC_URL   default https://patchforge.ajorho.ca
+#   PF_PUBLIC_URL   the PatchForge base URL; kept in /etc/patchforge/tools.env after
+#                   rollout-host records it, so later runs need no environment
 #   PF_COMPONENTS   default "main universe". Add "restricted multiverse" only if the
 #                   PatchForge repositories were created with those components too,
 #                   otherwise apt-get update reports 404 for components that are not
@@ -33,7 +34,12 @@
 #   * every change is followed immediately by the command that proves it
 set -uo pipefail
 
-PUBLIC="${PF_PUBLIC_URL:-https://patchforge.ajorho.ca}"
+# Precedence: environment, then the file rollout-host wrote on first install, then an
+# error. A public repository cannot carry one lab's hostname, so there is no default.
+if [ -z "${PF_PUBLIC_URL:-}" ] && [ -r /etc/patchforge/tools.env ]; then
+  . /etc/patchforge/tools.env
+fi
+PUBLIC="${PF_PUBLIC_URL:-}"
 COMPONENTS="${PF_COMPONENTS:-main universe}"
 BACKUP_ROOT="${PF_BACKUP_ROOT:-/var/backups/patchforge-cutover}"
 LIST_FILE="/etc/apt/sources.list.d/00-patchforge.list"
@@ -57,6 +63,12 @@ ok()   { printf '   OK    %s\n' "$*"; }
 warn() { printf '   WARN  %s\n' "$*"; }
 bad()  { printf '   FAIL  %s\n' "$*"; }
 
+if [ -z "$PUBLIC" ]; then
+  say "PF_PUBLIC_URL is not set and /etc/patchforge/tools.env does not exist."
+  say "  pass it once:  sudo PF_PUBLIC_URL=https://your-server $0"
+  say "  or install through rollout-host, which records it for later runs"
+  exit 1
+fi
 [ "$(id -u)" -eq 0 ] || { say "run as root (sudo point-host-at-repo ...)"; exit 1; }
 command -v apt-get >/dev/null 2>&1 || { say "this host is not deb-based (no apt-get)"; exit 1; }
 
@@ -159,7 +171,8 @@ else
     22) say "        exit 22 = the proxy answered an error — check its upstream host/port/scheme" ;;
     35|51|60) say "        TLS: certificate not trusted here — install the issuing CA, or use http://" ;;
   esac
-  say "        test the server by IP:   sudo PF_PUBLIC_URL=http://10.0.0.99:8080 $0 --dry-run"
+  say "        test the server directly over http, e.g.:"
+  say "          sudo PF_PUBLIC_URL=http://SERVER-LAN-IP:8080 $0 --dry-run"
   exit 1
 fi
 

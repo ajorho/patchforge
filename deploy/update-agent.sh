@@ -49,7 +49,9 @@ tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
 say "==> downloading agent from $PF_SERVER"
-fetch "$PF_SERVER/agent/patchforge-agent.py" "$tmp" || { say "!! download failed"; exit 1; }
+PF_AGENT_URL="${PF_AGENT_URL:-${PF_AGENT_BASE:-${PF_SERVER}/agent}/patchforge-agent.py}"
+say "==> downloading agent from $PF_AGENT_URL"
+fetch "$PF_AGENT_URL" "$tmp" || { say "!! download failed"; exit 1; }
 if ! grep -q '^AGENT_VERSION' "$tmp" || [ ! -s "$tmp" ]; then
   say "!! the downloaded file is not the agent (empty or wrong content)"
   exit 1

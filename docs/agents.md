@@ -186,3 +186,12 @@ rm -rf /usr/local/lib/patchforge /var/lib/patchforge
 ```
 
 Then delete the host in the console so its stale record and history do not linger.
+
+## Updating the agent from GitHub
+
+    sudo curl -fsSL https://raw.githubusercontent.com/ajorho/patchforge/main/deploy/update-agent.sh \
+      | PF_SERVER=https://patchforge.your-domain \
+        PF_AGENT_BASE=https://raw.githubusercontent.com/ajorho/patchforge/main/agent bash
+
+`PF_AGENT_BASE` is only the source of the file; the agent still talks to `PF_SERVER` and keeps
+its existing API key, so `agent_version` changes on the next check-in and nothing else does.

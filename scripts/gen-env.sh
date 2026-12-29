@@ -6,7 +6,7 @@
 # literal "*** rand -hex 24)" and the container then refuses to start.
 #
 #   bash scripts/gen-env.sh                       # http://<first ipv4>:8080
-#   bash scripts/gen-env.sh http://10.0.0.50:8080
+#   bash scripts/gen-env.sh http://192.168.1.10:8080
 set -euo pipefail
 
 [ -f .env ] && { echo "!! .env already exists — move it aside first"; exit 1; }
